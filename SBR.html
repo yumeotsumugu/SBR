@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>SBR - Session Board and Record -</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iNiIgZmlsbD0iIzBkMTExNyIvPgogIDxyZWN0IHg9IjUiIHk9IjciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxOCIgcng9IjEuNSIgZmlsbD0iIzIyZDNlZSIgb3BhY2l0eT0iMC45Ii8+CiAgPHJlY3QgeD0iMTciIHk9IjciIHdpZHRoPSIxMCIgaGVpZ2h0PSIxOCIgcng9IjEuNSIgZmlsbD0iIzA4OTFiMiIvPgogIDxyZWN0IHg9IjUiIHk9IjciIHdpZHRoPSIyMiIgaGVpZ2h0PSIyLjUiIHJ4PSIxIiBmaWxsPSIjNjdlOGY5Ii8+CiAgPGxpbmUgeDE9IjE2IiB5MT0iNyIgeDI9IjE2IiB5Mj0iMjUiIHN0cm9rZT0iIzBkMTExNyIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4KICA8cmVjdCB4PSI4IiB5PSIxMyIgd2lkdGg9IjUiIGhlaWdodD0iMS4yIiByeD0iMC42IiBmaWxsPSIjMGQxMTE3IiBvcGFjaXR5PSIwLjUiLz4KICA8cmVjdCB4PSI4IiB5PSIxNiIgd2lkdGg9IjUiIGhlaWdodD0iMS4yIiByeD0iMC42IiBmaWxsPSIjMGQxMTE3IiBvcGFjaXR5PSIwLjUiLz4KICA8cmVjdCB4PSI4IiB5PSIxOSIgd2lkdGg9IjMiIGhlaWdodD0iMS4yIiByeD0iMC42IiBmaWxsPSIjMGQxMTE3IiBvcGFjaXR5PSIwLjUiLz4KICA8cmVjdCB4PSIxOSIgeT0iMTMiIHdpZHRoPSI1IiBoZWlnaHQ9IjEuMiIgcng9IjAuNiIgZmlsbD0iI2ZmZiIgb3BhY2l0eT0iMC4yIi8+CiAgPHJlY3QgeD0iMTkiIHk9IjE2IiB3aWR0aD0iNSIgaGVpZ2h0PSIxLjIiIHJ4PSIwLjYiIGZpbGw9IiNmZmYiIG9wYWNpdHk9IjAuMiIvPgogIDxyZWN0IHg9IjE5IiB5PSIxOSIgd2lkdGg9IjMiIGhlaWdodD0iMS4yIiByeD0iMC42IiBmaWxsPSIjZmZmIiBvcGFjaXR5PSIwLjIiLz4KPC9zdmc+">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.9/purify.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" integrity="sha512-xeUh+KxNyTufZOje++oQHstlMQ8/rpyzPuM+gjMFYK3z5ILJGE7l2NvYL+XfliKURMpBIKKp1XoPN/qswlSMFA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.5.2/purify.min.js" integrity="sha512-Ox8gQkEexuV60jcMycUagqMSuE+FDd0q2wwmovMYZNjWF3MmftpvKmdw++mtptUELiIUlQJMJ5G8P0RQ9Ju0Zg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 /* ===== VARIABLES ===== */
 :root{
@@ -1196,8 +1196,8 @@ select{height:30px;padding:0 8px}
   </div>
   <div class="sSec">
     <div class="sSecT">💻 バージョン情報</div>
-    <div class="sRow"><label>現在のバージョン</label><span class="versionInfo">1.10.0</span></div>
-    <div class="sRow"><label>最終更新日</label><span class="versionInfo">2026/08/25</span></div>
+    <div class="sRow"><label>現在のバージョン</label><span class="versionInfo">1.10.1</span></div>
+    <div class="sRow"><label>最終更新日</label><span class="versionInfo">2026/12/27</span></div>
   </div>
 </div>
 
@@ -1388,7 +1388,8 @@ const PASTE_KEY=isMac?'⌘V':'Ctrl+V';
 let boards={},smemos={};
 let cfg={theme:'dark',rollMode:'CCB',oppMode:'RESB',portraitSize:'sm'};
 let curBID=null,autoST=null;
-pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// 読み込めなかった場合（オフラインなど）も、PDF以外の機能は使えるようにする
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 // PDF state
 let pdfDocs={},pdfFiles=[],curPID=null,visObs=null,rendQ={},curZoom=1;
@@ -2089,8 +2090,10 @@ async function switchPdfTab(id){
   document.getElementById('zoomNum').value=Math.round(curZoom*100);
   if(!f.data){showPdfEmpty(true);document.getElementById('pdfEmpty').innerHTML='<div class="ei">📄</div><div>このPDFを再追加してください（付箋は保持されています）</div>';return;}
   if(!pdfDocs[id]){
+    if(!window.pdfjsLib){showPdfEmpty(true);toast('PDF機能を読み込めませんでした','err');document.getElementById('pdfEmpty').innerHTML='<div class="ei">⚠️</div><div>PDF機能を読み込めませんでした。インターネット接続を確認して、ページを再読み込みしてください</div>';return;}
     showPdfEmpty(true);document.getElementById('pdfEmpty').innerHTML='<div class="spinner"></div><div>読み込み中...</div>';
-    try{pdfDocs[id]=await pdfjsLib.getDocument({data:f.data.slice()}).promise;}
+    // isEvalSupported:false は必須（細工されたPDFによるスクリプト実行 CVE-2024-4367 への対策）
+    try{pdfDocs[id]=await pdfjsLib.getDocument({data:f.data.slice(),isEvalSupported:false}).promise;}
     catch(err){toast('PDF読込失敗','err');document.getElementById('pdfEmpty').innerHTML='<div class="ei">⚠️</div><div>読み込みに失敗しました</div>';return;}
   }
   buildPages(id);showPdfEmpty(false);
@@ -2539,9 +2542,10 @@ function renderMdPreview(){
     src=src.slice(0,c.end)+'</mark>'+src.slice(c.end);
     src=src.slice(0,c.start)+'<mark class="mdComment" data-cid="'+c.id+'">'+src.slice(c.start);
   });
-  let html='';
-  try{html=marked.parse(src,{breaks:true,gfm:true});}catch(err){html=esc(src);}
-  if(window.DOMPurify)html=DOMPurify.sanitize(html,{ADD_TAGS:['mark'],ADD_ATTR:['data-cid','target']});
+  // 変換か無害化のどちらかができないときは、HTMLとして扱わず文字のまま表示する
+  let html;
+  try{html=DOMPurify.sanitize(marked.parse(src,{breaks:true,gfm:true}),{ADD_TAGS:['mark'],ADD_ATTR:['data-cid','target']});}
+  catch(err){html=esc(f.content).replace(/\r?\n/g,'<br>');}
   prev.innerHTML=html;
   prev.querySelectorAll('a[href]').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});
   const comments=getMdComments(f.id);
