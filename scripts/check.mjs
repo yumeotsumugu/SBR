@@ -92,6 +92,11 @@ if (files.includes(APP)) {
     if (!/isEvalSupported:\s*false/.test(m[1])) errors.push(`getDocument に isEvalSupported:false がない: ${APP}`);
   for (const m of app.matchAll(/(.{0,19})\bmarked\.parse\(/g))
     if (!m[1].endsWith('DOMPurify.sanitize(')) errors.push(`marked.parse の結果を DOMPurify に通していない: ${APP}`);
+  // onclick などに文字列を埋め込むと、esc() を通しても安全にならない（stat・ctx・cid はコード内の固定値なので許可）
+  app.split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/\bon[a-z]+="[^"]*?(?:'\$\{(?!(?:stat|ctx|cid)\})|\\'' *\+)/g))
+      errors.push(`イベント属性への文字列の埋め込み（data-* 属性を使う）: ${APP}:${i + 1}: ${m[0].slice(0, 60)}`);
+  });
 }
 
 // 本体とマニュアルのバージョン・日付がそろっているか
