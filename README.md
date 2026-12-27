@@ -22,12 +22,19 @@ TRPG（主にクトゥルフ神話TRPG）セッションの準備・進行・記
 2. 好きな場所に展開（解凍）
 3. 展開したフォルダ内の `SBR.html` を、ブラウザ（Google Chrome推奨。Microsoft Edge / Firefoxでも動作確認済み）でダブルクリックして開く
 
+### データを消さないために
+
+- **更新するとき**は、新しいZIPの中身を今までと**同じ場所に上書き**してください。別の場所に置くときは、先に「設定」の「全データ出力」をして、新しいほうで「全データ復元」をします。
+- ブラウザの**閲覧履歴データを削除すると、SBRのデータも消えます**。ときどき「全データ出力」でバックアップを取ってください。
+- 公開URL版とダウンロード版では、データが別々に保存されます。
+
 詳しい使い方は [SBR_使い方マニュアル.html](manual/SBR_使い方マニュアル.html) を参照してください。
 
 ## 動作環境
 
 - OS: Windows / macOS
 - ブラウザ: Google Chrome, Microsoft Edge, Firefox（動作確認済み。Safariでの動作確認は行っていません）
+- インターネット接続: PDFの表示とMarkdownのプレビューに必要（ほかの機能はオフラインでも使えます）
 
 ## フォルダ構成
 
@@ -37,8 +44,6 @@ SBR/
 ├── manual/
 │   ├── SBR_使い方マニュアル.html      # 使い方マニュアル
 │   └── images/                       # マニュアル掲載用の画像
-├── docs/
-│   └── sbr_session_board_and_record_specification.md  # 設計仕様書
 └── assets/
     ├── icon/SBR_icon.svg             # アイコン
     └── SBR_banner.png                # 紹介バナー
@@ -52,3 +57,4 @@ SBR/
 
 - 開発：夢生ツムグ
 - 協力：ChatGPT・Claude.AI
+- 開発に関する説明は、GitHubの `docs/` フォルダにあります

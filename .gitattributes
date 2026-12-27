@@ -19,5 +19,6 @@
 /_config.yml export-ignore
 /AGENTS.md export-ignore
 /CLAUDE.md export-ignore
+/docs/development.md export-ignore
 /package.json export-ignore
 /package-lock.json export-ignore
