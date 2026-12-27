@@ -1196,7 +1196,7 @@ select{height:30px;padding:0 8px}
   </div>
   <div class="sSec">
     <div class="sSecT">💻 バージョン情報</div>
-    <div class="sRow"><label>現在のバージョン</label><span class="versionInfo">1.10.1</span></div>
+    <div class="sRow"><label>現在のバージョン</label><span class="versionInfo">1.10.2</span></div>
     <div class="sRow"><label>最終更新日</label><span class="versionInfo">2026/12/27</span></div>
   </div>
 </div>
@@ -1786,16 +1786,16 @@ function renderBoardList(){
   const grid=document.getElementById('bGrid'),empty=document.getElementById('bEmpty');
   if(!list.length){grid.innerHTML='';empty.style.display='';return;}
   empty.style.display='none';
-  grid.innerHTML=list.map(b=>`<div class="bCard${b.id===curBID?' sel':''}" onclick="loadBoard('${b.id}');showPanel('session')">
+  grid.innerHTML=list.map(b=>`<div class="bCard${b.id===curBID?' sel':''}" data-id="${escV(b.id)}" onclick="loadBoard(this.dataset.id);showPanel('session')">
     <div class="bCardActs">
-      <button class="iBtn" onclick="event.stopPropagation();renameB('${b.id}')" title="名前変更">✏️</button>
-      <button class="iBtn" onclick="event.stopPropagation();showEditScenarioModal('${b.id}')" title="シナリオ変更">📖</button>
-      <button class="iBtn" onclick="event.stopPropagation();dupB('${b.id}')" title="複製">📋</button>
-      <button class="iBtn" onclick="event.stopPropagation();expB('${b.id}')" title="出力">📤</button>
-      <button class="iBtn d" onclick="event.stopPropagation();delB('${b.id}')" title="削除">🗑</button>
+      <button class="iBtn" data-id="${escV(b.id)}" onclick="event.stopPropagation();renameB(this.dataset.id)" title="名前変更">✏️</button>
+      <button class="iBtn" data-id="${escV(b.id)}" onclick="event.stopPropagation();showEditScenarioModal(this.dataset.id)" title="シナリオ変更">📖</button>
+      <button class="iBtn" data-id="${escV(b.id)}" onclick="event.stopPropagation();dupB(this.dataset.id)" title="複製">📋</button>
+      <button class="iBtn" data-id="${escV(b.id)}" onclick="event.stopPropagation();expB(this.dataset.id)" title="出力">📤</button>
+      <button class="iBtn d" data-id="${escV(b.id)}" onclick="event.stopPropagation();delB(this.dataset.id)" title="削除">🗑</button>
     </div>
     <div class="bCardTitle">${esc(b.name)}</div>
-    <div class="bCardSub">${b.scenario?'📖 '+esc(b.scenario)+'　':''}${b.date?'📅 '+b.date:''}</div>
+    <div class="bCardSub">${b.scenario?'📖 '+esc(b.scenario)+'　':''}${b.date?'📅 '+esc(b.date):''}</div>
     ${b.pls&&b.pls.length?'<div class="bCardSub">👤 '+b.pls.map(esc).join('・')+'</div>':''}
     ${(b.npcs&&b.npcs.length)?'<div class="bCardSub" style="font-size:11px;color:var(--txt3)">🎭 NPC: '+b.npcs.slice(0,3).map(n=>esc(n.name)).join('・')+(b.npcs.length>3?'…':'')+'</div>':''}
   </div>`).join('');
@@ -2048,8 +2048,8 @@ function renderPdfTabs(){
   document.getElementById('pdfFileTabs').innerHTML=pdfFiles.map(f=>{
     const isMd=f.type==='md';
     const label=isMd?f.name.replace(/\.(md|markdown|txt)$/i,''):f.name.replace(/\.pdf$/i,'');
-    return `<div class="pdfTab${f.id===curPID?' on':''}" onclick="switchPdfTab('${f.id}')">
-      ${isMd?'📝':'📄'} ${esc(label)}<span class="x" onclick="event.stopPropagation();rmPdfTab('${f.id}')">✕</span>
+    return `<div class="pdfTab${f.id===curPID?' on':''}" data-id="${escV(f.id)}" onclick="switchPdfTab(this.dataset.id)">
+      ${isMd?'📝':'📄'} ${esc(label)}<span class="x" data-id="${escV(f.id)}" onclick="event.stopPropagation();rmPdfTab(this.dataset.id)">✕</span>
     </div>`;
   }).join('');
 }
@@ -2527,8 +2527,8 @@ function renderMdCmtList(){
       <div class="mdCmtQuote">${esc(c.quote.length>60?c.quote.slice(0,60)+'…':c.quote)}</div>
       <div class="mdCmtText">${esc(c.text)}</div>
       <div class="mdCmtRow">
-        ${c.orphan?'<span class="mdCmtOrphan">本文から見つかりません</span>':`<button class="cBtn" onclick="jumpMdComment('${c.id}')">本文へ</button>`}
-        <button class="cBtn" onclick="delMdComment('${f.id}','${c.id}')">🗑 削除</button>
+        ${c.orphan?'<span class="mdCmtOrphan">本文から見つかりません</span>':`<button class="cBtn" data-id="${escV(c.id)}" onclick="jumpMdComment(this.dataset.id)">本文へ</button>`}
+        <button class="cBtn" data-fid="${escV(f.id)}" data-id="${escV(c.id)}" onclick="delMdComment(this.dataset.fid,this.dataset.id)">🗑 削除</button>
       </div>
     </div>`).join(''):'<div style="font-size:11px;color:var(--txt3);padding:8px">コメントはまだありません</div>';
 }
@@ -2621,7 +2621,7 @@ function buildNCard(npc,i){
   const card=document.createElement('div');card.className='nCard';
 
   const stH=(npc.statuses||[]).map(s=>
-    `<span class="stTag${npc.activeStatuses&&npc.activeStatuses.includes(s)?' on':''}" onclick="togSt(${i},'${esc(s)}')">${esc(s)}</span>`
+    `<span class="stTag${npc.activeStatuses&&npc.activeStatuses.includes(s)?' on':''}" data-st="${esc(s)}" onclick="togSt(${i},this.dataset.st)">${esc(s)}</span>`
   ).join('');
 
   const adjRow=stat=>['+10','+5','+1','-10','-5','-1'].map(lbl=>{
@@ -2632,17 +2632,17 @@ function buildNCard(npc,i){
   const skillRows=npc.skills.map((sk,si)=>`
     <div class="nSkillRow">
       <span class="nSkillName">${esc(sk.name)}</span>
-      <span class="nSkillVal">${sk.val}</span>
+      <span class="nSkillVal">${escV(sk.val)}</span>
       ${sk.dmg?`<span class="nSkillDmg">${esc(sk.dmg)}</span>`:''}
       <button class="nSkillCpy" onclick="nSkillCopy(${i},${si})">📋</button>
       <button class="iBtn d" onclick="nSkillDel(${i},${si})" style="width:20px;height:20px;font-size:10px">✕</button>
     </div>`).join('');
 
-  const statCells=['STR','CON','POW','DEX','APP','SIZ','INT','EDU'].map(s=>`
+  const statCells=['STR','CON','POW','DEX','APP','SIZ','INT','EDU'].map(stat=>`
     <div class="nStatCell">
-      <div class="l">${s}</div>
-      <input type="number" value="${npc.stats[s]||0}" min="0" max="99" onchange="nStatChange(${i},'${s}',this.value)">
-      <button class="nStatCopy" onclick="nStatCopy(${i},'${s}')">📋×5</button>
+      <div class="l">${stat}</div>
+      <input type="number" value="${escV(npc.stats[stat]||0)}" min="0" max="99" onchange="nStatChange(${i},'${stat}',this.value)">
+      <button class="nStatCopy" onclick="nStatCopy(${i},'${stat}')">📋×5</button>
     </div>`).join('');
 
   const db=calcDb((npc.stats.STR||0)+(npc.stats.SIZ||0));
@@ -2651,7 +2651,7 @@ function buildNCard(npc,i){
     <div class="nHdr" onclick="this.closest('.nCard').classList.toggle('col')">
       <div class="nAv">👤</div>
       <div class="nName">${esc(npc.name)}</div>
-      <span class="nHpBadge" id="nHp${i}">HP${npc.hp}/${npc.hpMax}</span>
+      <span class="nHpBadge" id="nHp${i}">HP${escV(npc.hp)}/${escV(npc.hpMax)}</span>
       <span class="nColl">▾</span>
     </div>
     <div class="nBody">
@@ -2665,7 +2665,7 @@ function buildNCard(npc,i){
           ${['hp','mp','san'].map(stat=>{
             const lbl={hp:'HP',mp:'MP',san:'SAN'}[stat],mk=stat+'Max';
             return `<div class="statItem"><div class="statLbl">${lbl}</div>
-              <div class="statWrap"><span class="statV ${stat}" id="nV-${stat}-${i}">${npc[stat]}</span><span class="statMax">/${npc[mk]}</span></div>
+              <div class="statWrap"><span class="statV ${stat}" id="nV-${stat}-${i}">${escV(npc[stat])}</span><span class="statMax">/${escV(npc[mk])}</span></div>
               <div class="adjBtns">${adjRow(stat)}</div></div>`;
           }).join('')}
         </div>
@@ -2768,7 +2768,7 @@ function nSkillDel(ni,si){
   if(skillList){
     skillList.innerHTML=npc.skills.length
       ?npc.skills.map((sk,si2)=>'<div class="nSkillRow">'
-        +'<span class="nSkillName">'+esc(sk.name)+'</span><span class="nSkillVal">'+sk.val+'</span>'
+        +'<span class="nSkillName">'+esc(sk.name)+'</span><span class="nSkillVal">'+escV(sk.val)+'</span>'
         +'<button class="nSkillCpy" onclick="nSkillCopy('+ni+','+si2+')" title="技能ロール">📋技</button>'
         +(sk.dmg?'<span class="nSkillDmg">'+esc(sk.dmg)+'</span><button class="nSkillCpy" onclick="nDmgCopy('+ni+','+si2+')" title="ダメージ">📋D</button>':'')
         +'<button class="iBtn d" onclick="nSkillDel('+ni+','+si2+')" style="width:20px;height:20px;font-size:10px">✕</button>'
@@ -2892,7 +2892,7 @@ function calcDb(t){if(t<=12)return'-1d6';if(t<=16)return'-1d4';if(t<=24)return'�
 function getChars(){return curBID&&boards[curBID]?boards[curBID].characters||[]:[]}
 
 function buildCharCard(c,ci,ctx){
-  const pSize=cfg.portraitSize||'none';
+  const pSize=esc(cfg.portraitSize||'none');
   // portraitId: IndexedDB保存の新形式 / portrait: 旧形式(base64直埋め込み、後方互換)
   const hasPort=!!(c.portraitId||c.portrait);const showPort=pSize!=='none';
   const card=document.createElement('div');card.className='chCard';
@@ -2902,7 +2902,7 @@ function buildCharCard(c,ci,ctx){
       // portraitIdがある場合はIndexedDBから非同期取得するのでsrcは空のまま出す
       const srcAttr=c.portraitId?'':` src="${esc(c.portrait)}"`;
       portHTML=`<div class="chPort ${pSize} show" style="position:relative">
-        <img${srcAttr} data-portrait-id="${c.portraitId||''}" alt="立ち絵" onclick="openPortrait(${ci},'${ctx}')">
+        <img${srcAttr} data-portrait-id="${esc(c.portraitId)}" alt="立ち絵" onclick="openPortrait(${ci},'${ctx}')">
         <div onclick="removePortrait(${ci},'${ctx}')" style="position:absolute;top:4px;right:4px;width:17px;height:17px;border-radius:50%;background:rgba(248,113,113,.85);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;cursor:pointer">✕</div>
       </div>`;
     }else{
@@ -2925,9 +2925,9 @@ function buildCharCard(c,ci,ctx){
     <!-- 状態タブ -->
     <div class="chTP on" id="${cid}-p-status">
       <div class="chMS">
-        <div class="chMSI"><div class="l">HP</div><div class="v" style="color:var(--green)">${c.hp}/${c.hpMax}</div></div>
-        <div class="chMSI"><div class="l">MP</div><div class="v" style="color:var(--cyan)">${c.mp}/${c.mpMax}</div></div>
-        <div class="chMSI"><div class="l">SAN</div><div class="v" style="color:var(--yellow)">${c.san}/${c.sanMax}</div></div>
+        <div class="chMSI"><div class="l">HP</div><div class="v" style="color:var(--green)">${escV(c.hp)}/${escV(c.hpMax)}</div></div>
+        <div class="chMSI"><div class="l">MP</div><div class="v" style="color:var(--cyan)">${escV(c.mp)}/${escV(c.mpMax)}</div></div>
+        <div class="chMSI"><div class="l">SAN</div><div class="v" style="color:var(--yellow)">${escV(c.san)}/${escV(c.sanMax)}</div></div>
       </div>
       <div class="chDB">db: <span>${esc(c.db)}</span></div>
       <div class="chMemoLbl">📍 現在地</div>
@@ -2937,17 +2937,17 @@ function buildCharCard(c,ci,ctx){
     </div>
     <!-- 能力値タブ -->
     <div class="chTP" id="${cid}-p-stats">
-      <div class="chStats">${[['STR',c.STR],['CON',c.CON],['POW',c.POW],['DEX',c.DEX],['APP',c.APP],['SIZ',c.SIZ],['INT',c.INT],['EDU',c.EDU]].map(([l,v])=>'<div class="chStat"><div class="l">'+l+'</div><div class="v">'+v+'</div></div>').join('')}</div>
+      <div class="chStats">${[['STR',c.STR],['CON',c.CON],['POW',c.POW],['DEX',c.DEX],['APP',c.APP],['SIZ',c.SIZ],['INT',c.INT],['EDU',c.EDU]].map(([l,v])=>'<div class="chStat"><div class="l">'+l+'</div><div class="v">'+escV(v)+'</div></div>').join('')}</div>
       <div class="chCmds">
-        <button class="ccBtn" onclick="cCmd('1d100<=${c.san} 【SANチェック】')">SAN</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.STR*5} 【STR×5】')">STR×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.CON*5} 【CON×5】')">CON×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.POW*5} 【POW×5】')">POW×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.DEX*5} 【DEX×5】')">DEX×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.APP*5} 【APP×5】')">APP×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.SIZ*5} 【SIZ×5】')">SIZ×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.INT*5} 【INT×5】')">INT×5</button>
-        <button class="ccBtn" onclick="cCmd('${RM}<=${c.EDU*5} 【EDU×5】')">EDU×5</button>
+        <button class="ccBtn" data-cmd="1d100<=${escV(c.san)} 【SANチェック】" onclick="cCmd(this.dataset.cmd)">SAN</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.STR*5} 【STR×5】" onclick="cCmd(this.dataset.cmd)">STR×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.CON*5} 【CON×5】" onclick="cCmd(this.dataset.cmd)">CON×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.POW*5} 【POW×5】" onclick="cCmd(this.dataset.cmd)">POW×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.DEX*5} 【DEX×5】" onclick="cCmd(this.dataset.cmd)">DEX×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.APP*5} 【APP×5】" onclick="cCmd(this.dataset.cmd)">APP×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.SIZ*5} 【SIZ×5】" onclick="cCmd(this.dataset.cmd)">SIZ×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.INT*5} 【INT×5】" onclick="cCmd(this.dataset.cmd)">INT×5</button>
+        <button class="ccBtn" data-cmd="${escV(RM)}<=${c.EDU*5} 【EDU×5】" onclick="cCmd(this.dataset.cmd)">EDU×5</button>
       </div>
     </div>
     <!-- 技能タブ -->
@@ -3076,7 +3076,7 @@ function oppCharChange(side){
   const ch=getChars()[idx];if(!ch)return;
   // Raw stat values only (no *5, no skills)
   const STATS=['STR','CON','POW','DEX','APP','SIZ','INT','EDU'];
-  const statOpts=STATS.map(s=>`<option value="${ch[s]}">${s} (${ch[s]})</option>`).join('');
+  const statOpts=STATS.map(s=>`<option value="${escV(ch[s])}">${s} (${escV(ch[s])})</option>`).join('');
   skillSel.innerHTML='<option value="">-- 能力値を選択 --</option>'+statOpts;
 }
 function oppSkillChange(side){
@@ -3109,7 +3109,7 @@ function renderHist(){
   const el=document.getElementById('dHist');
   if(!el)return; // dHist panel may not be in DOM
   if(!dHist.length){el.innerHTML='<span style="color:var(--txt3);font-size:12px">履歴なし</span>';return;}
-  el.innerHTML=dHist.map(h=>`<div class="histItem"><span class="histT">${h.time}</span><span style="font-family:var(--mono);font-size:11px;flex:1">${esc(h.cmd)}</span><button class="tmplCopy" onclick="cCmd('${esc(h.cmd)}')">📋</button></div>`).join('');
+  el.innerHTML=dHist.map(h=>`<div class="histItem"><span class="histT">${esc(h.time)}</span><span style="font-family:var(--mono);font-size:11px;flex:1">${esc(h.cmd)}</span><button class="tmplCopy" data-cmd="${esc(h.cmd)}" onclick="cCmd(this.dataset.cmd)">📋</button></div>`).join('');
 }
 function clearHist(){dHist=[];renderHist();saveDice();}
 const DTDEF=[
@@ -3123,7 +3123,7 @@ function renderTmpls(){
   if(!el)return;
   const defs=DTDEF.map(t=>({...t,cmd:t.cmd.replace(/^CC?B/,RM)}));
   const all=[...defs,...dTmpls];
-  el.innerHTML=all.map((t,i)=>`<div class="tmplItem"><span class="tmplCmd">${esc(t.cmd)}</span><span class="tmplLbl">${esc(t.l||t.label||'')}</span><button class="tmplCopy" onclick="cCmd('${esc(t.cmd)}')">📋</button>${i>=defs.length?'<button class="iBtn d" onclick="delTmpl('+(i-defs.length)+')" style="margin-left:2px">✕</button>':''}</div>`).join('');
+  el.innerHTML=all.map((t,i)=>`<div class="tmplItem"><span class="tmplCmd">${esc(t.cmd)}</span><span class="tmplLbl">${esc(t.l||t.label||'')}</span><button class="tmplCopy" data-cmd="${esc(t.cmd)}" onclick="cCmd(this.dataset.cmd)">📋</button>${i>=defs.length?'<button class="iBtn d" onclick="delTmpl('+(i-defs.length)+')" style="margin-left:2px">✕</button>':''}</div>`).join('');
 }
 function addTmpl(){const cmd=gv('tCmdIn').trim(),lbl=gv('tLblIn').trim();if(!cmd){toast('コマンドを入力','err');return;}dTmpls.push({cmd,label:lbl});document.getElementById('tCmdIn').value='';document.getElementById('tLblIn').value='';renderTmpls();saveDice();toast('追加しました','ok');}
 function delTmpl(i){dTmpls.splice(i,1);renderTmpls();saveDice();}
@@ -3191,7 +3191,7 @@ function renderLog(){
   if(q)entries=entries.filter(e=>(e.speaker+e.content).toLowerCase().includes(q));
   document.getElementById('logCount').textContent=entries.length+'件';
   if(!entries.length){body.innerHTML='<div class="emptyState">ログがありません</div>';return;}
-  body.innerHTML=entries.map(e=>'<div class="logEntry '+e.type+'">'+e.tags.map(t=>'<span class="logTag '+t.c+'">'+esc(t.l)+'</span>').join('')+'<span class="logSpk">'+esc(e.speaker)+'</span><span style="color:var(--txt3);font-size:10px">['+esc(e.ch)+']</span> '+esc(e.content)+'</div>').join('');
+  body.innerHTML=entries.map(e=>'<div class="logEntry '+esc(e.type)+'">'+e.tags.map(t=>'<span class="logTag '+esc(t.c)+'">'+esc(t.l)+'</span>').join('')+'<span class="logSpk">'+esc(e.speaker)+'</span><span style="color:var(--txt3);font-size:10px">['+esc(e.ch)+']</span> '+esc(e.content)+'</div>').join('');
 }
 function filterLog(){renderLog();}
 function clearLog(){
@@ -3395,9 +3395,9 @@ function showScenarioDetail(id){
     const linked=Object.values(boards).filter(b=>b.scenario===sc.name);
     if(!linked.length){bList.innerHTML='<div style="font-size:12px;color:var(--txt3)">関連Boardなし</div>';return;}
     bList.innerHTML=linked.map(b=>`
-      <div class="bCard" onclick="loadBoard('${b.id}');showPanel('session')" style="padding:8px;cursor:pointer">
+      <div class="bCard" data-id="${escV(b.id)}" onclick="loadBoard(this.dataset.id);showPanel('session')" style="padding:8px;cursor:pointer">
         <div style="font-size:12px;font-weight:700">${esc(b.name)}</div>
-        <div style="font-size:11px;color:var(--txt3)">${b.date||''} ${(b.pls||[]).join('・')}</div>
+        <div style="font-size:11px;color:var(--txt3)">${esc(b.date)} ${(b.pls||[]).map(esc).join('・')}</div>
       </div>`).join('');
   }
 }
@@ -3655,7 +3655,7 @@ function chTabSwitch(cid, tab) {
     document.getElementById(cid+'-p-'+t)?.classList.toggle('on', t===tab);
   });
 }
-function mkSkTag(s){return '<span class="skTag" onclick="cSkill(\'' + esc(s.name) + '\',' + s.value + ')" title="コピー">' + esc(s.name) + ' <span class="sv">' + s.value + '</span></span>';}
+function mkSkTag(s){return '<span class="skTag" data-name="' + esc(s.name) + '" data-val="' + escV(s.value) + '" onclick="cSkill(this.dataset.name,this.dataset.val)" title="コピー">' + esc(s.name) + ' <span class="sv">' + escV(s.value) + '</span></span>';}
 
 // PDF スクロール位置を保存
 function initPdfScrollSave(){
@@ -3715,12 +3715,12 @@ function renderRtList(){
   el.innerHTML=filtered.map(t=>`
     <div class="rtItem">
       <span class="rtName" title="${esc(t.name)}">${esc(t.name)}</span>
-      <span class="rtDice">${t.dice}</span>
+      <span class="rtDice">${esc(t.dice)}</span>
       <div class="rtBtns">
-        <button class="hBtn" onclick="rtCopy('${t.id}')" title="コピー">📋</button>
-        <button class="hBtn" onclick="rtDupe('${t.id}')" title="複製">⧉</button>
-        <button class="hBtn" onclick="rtEditModal('${t.id}')" title="編集">✏️</button>
-        <button class="hBtn d" onclick="rtDelete('${t.id}')" title="削除">🗑</button>
+        <button class="hBtn" data-id="${escV(t.id)}" onclick="rtCopy(this.dataset.id)" title="コピー">📋</button>
+        <button class="hBtn" data-id="${escV(t.id)}" onclick="rtDupe(this.dataset.id)" title="複製">⧉</button>
+        <button class="hBtn" data-id="${escV(t.id)}" onclick="rtEditModal(this.dataset.id)" title="編集">✏️</button>
+        <button class="hBtn d" data-id="${escV(t.id)}" onclick="rtDelete(this.dataset.id)" title="削除">🗑</button>
       </div>
     </div>`).join('');
 }
@@ -3871,6 +3871,8 @@ function rtImport(){
 function gv(id){const e=document.getElementById(id);return e?e.value:'';}
 function gi(id,def){return parseInt(gv(id))||def;}
 function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// 数値にもなる値用（esc は 0 を空文字にするため）
+function escV(v){return esc(String(v));}
 function clip(text){if(navigator.clipboard)navigator.clipboard.writeText(text).catch(()=>fbClip(text));else fbClip(text);}
 function fbClip(text){const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}
 function dl(content,filename,type){const b=new Blob([content],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;a.click();URL.revokeObjectURL(u);}
