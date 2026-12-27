@@ -1,0 +1,9 @@
+# GitHub Pages（Jekyll）の設定。開発用ファイルを公開サイトに含めない
+# （. で始まるファイルとフォルダは、もともと公開されない）
+exclude:
+  - AGENTS.md
+  - CLAUDE.md
+  - node_modules
+  - package.json
+  - package-lock.json
+  - scripts
