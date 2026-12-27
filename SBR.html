@@ -79,8 +79,8 @@ select{height:30px;padding:0 8px}
 /* お知らせの帯（保存の失敗など） */
 .nBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 14px;font-size:12px;background:var(--bg3);border-bottom:1px solid var(--border)}
 .nBar>span{flex:1;min-width:200px}
-.nBar.err{background:var(--red);color:#fff;font-weight:700}
-.nBar.d-none{display:none}
+.nBar.err{background:#B91C1C;color:#fff;font-weight:700}
+.nBar.d-none,#saveBar:not(.d-none)~#bkBar{display:none}
 
 /* ===== SESSION 3-PANE ===== */
 #pSession{flex-direction:row}
@@ -674,6 +674,11 @@ select{height:30px;padding:0 8px}
   <span>⚠️ 保存できていません。このまま閉じると、最近の変更が消えます。先に「全データ出力」でバックアップを取ってください（ブラウザの保存容量がいっぱいの可能性があります）</span>
   <button class="hBtn" onclick="exportAllData()">📦 全データ出力</button>
 </div>
+<div id="bkBar" class="nBar d-none" role="status">
+  <span id="bkMsg"></span>
+  <button class="hBtn" onclick="exportAllData()">📦 全データ出力</button>
+  <button class="hBtn" onclick="hideBackupNotice()">あとで</button>
+</div>
 
 <!-- BODY -->
 <div id="body">
@@ -1202,7 +1207,9 @@ select{height:30px;padding:0 8px}
   <div class="sSec">
     <div class="sSecT">💾 データ管理</div>
     <div class="sRow"><label>全データ出力（バックアップ）</label><button class="hBtn" onclick="exportAllData()">📦 全データ出力</button></div>
+    <div class="sRow"><label>最後の全データ出力</label><span id="bkLast"></span></div>
     <div class="sRow"><label>全データ復元（バックアップから）</label><button class="hBtn" onclick="importAllDataFile()">📥 全データ復元</button></div>
+    <div class="sRow"><label>ブラウザによる自動削除を防ぐ</label><span id="persistState"></span><button class="hBtn d-none" id="persistBtn" onclick="askPersist()">有効にする</button></div>
     <div class="sRow"><label class="txt-danger">全データを消去</label><button class="hBtn dng" onclick="clearAll()">🗑️ 全データを消去</button></div>
   </div>
   <div class="sSec">
@@ -1472,6 +1479,8 @@ window.addEventListener('load',()=>{
   initPdfScrollSave();
     const last=localStorage.getItem('sbr6_last');
   if(last&&boards[last])loadBoard(last);
+  initBackupNotice();
+  initPersist();
 });
 
 /* ── STORAGE ── */
@@ -1503,7 +1512,10 @@ const SAVE_DATA={
   [SKDICE]:()=>JSON.stringify({t:dTmpls,h:dHist,r:RM,o:OM}),
   sbr6_sc:()=>JSON.stringify(scenarios)
 };
-function saveKeys(...keys){return keys.map(k=>lsSet(k,SAVE_DATA[k]())).every(Boolean);}
+function saveKeys(...keys){
+  if(keys.some(k=>k!==SKSET&&k!==SKDICE))noteChange();
+  return keys.map(k=>lsSet(k,SAVE_DATA[k]())).every(Boolean);
+}
 function saveAll(){return saveKeys(SKB,SKSM,SKSET);}
 function saveDice(){saveKeys(SKDICE);}
 // 自動保存の待ち時間中の変更を、すぐに保存する
@@ -1946,6 +1958,67 @@ async function clearAll(){
   toast('全消去しました','ok');
 }
 
+/* ── バックアップのお知らせ ──
+   sbr6_backup = {first:使い始め, last:最後の全データ出力, changed:その後の最初の変更, shown:最後にお知らせを出した日時}
+   ブラウザは保存の完了を教えてくれないので、last は「出力を始めた日時」。 */
+const SKBK='sbr6_backup',DAY=86400000,BK_REMIND_DAYS=30,BK_SNOOZE_DAYS=14;
+let bk={};
+function saveBk(){
+  if(savePaused)return;
+  try{localStorage.setItem(SKBK,JSON.stringify(bk));}catch(e){} // お知らせ用の記録だけなので、失敗しても知らせない
+}
+function noteChange(){
+  if(bk.changed)return;
+  bk.changed=Date.now();saveBk();
+}
+function noteExported(){
+  bk.last=Date.now();bk.changed=0;saveBk();
+  hideBackupNotice();renderBackupDate();
+}
+function renderBackupDate(){
+  document.getElementById('bkLast').textContent=bk.last?new Date(bk.last).toLocaleDateString('ja-JP'):'まだありません';
+}
+function hideBackupNotice(){document.getElementById('bkBar').classList.add('d-none');}
+function backupNoticeText(now){
+  if(!Object.keys(boards).length)return'';
+  if(bk.shown&&now-bk.shown<BK_SNOOZE_DAYS*DAY)return'';
+  const days=Math.floor((now-(bk.last||bk.first))/DAY);
+  if(days<BK_REMIND_DAYS||(bk.last&&!bk.changed))return'';
+  return(bk.last?'最後の「全データ出力」から'+days+'日たちました。':'まだ「全データ出力」をしていません。')
+    +'もしものときのために、バックアップをおすすめします';
+}
+function initBackupNotice(){
+  try{const o=JSON.parse(localStorage.getItem(SKBK)||'{}');if(o&&typeof o==='object')bk=o;}catch(e){}
+  if(!bk.first){bk.first=Date.now();saveBk();}
+  renderBackupDate();
+  const msg=backupNoticeText(Date.now());if(!msg)return;
+  document.getElementById('bkMsg').textContent='💾 '+msg;
+  document.getElementById('bkBar').classList.remove('d-none');
+  bk.shown=Date.now();saveBk(); // 「あとで」を押さずに閉じても、しばらくは出さない
+}
+
+/* ── ブラウザによる自動削除を防ぐ（navigator.storage.persist） ──
+   Chrome・Edge は確認なしでブラウザが判断するので、起動時に頼む。
+   Firefox などは許可を求める画面が出るので、設定画面のボタンからだけ頼む。 */
+async function initPersist(){
+  if(navigator.userAgentData&&Object.keys(boards).length){
+    try{await navigator.storage.persist();}catch(e){}
+  }
+  renderPersist();
+}
+async function renderPersist(){
+  let ok=false;
+  try{ok=await navigator.storage.persisted();}catch(e){}
+  document.getElementById('persistState').textContent=ok?'✅ 有効':'';
+  document.getElementById('persistBtn').classList.toggle('d-none',ok);
+}
+async function askPersist(){
+  let ok=false;
+  try{ok=await navigator.storage.persist();}catch(e){}
+  toast(ok?'有効にしました':'このブラウザでは有効にできませんでした。「全データ出力」でバックアップを取ってください',ok?'ok':'err');
+  renderPersist();
+}
+
 /* ── 全データ出力／復元（バックアップ） ──────────────────────────
    localStorageの全キーと、IndexedDB(pdfs/portraits)のバイナリを
    base64化してひとつのJSONファイルにまとめてエクスポートする。
@@ -1996,6 +2069,7 @@ async function exportAllData(){
     const fname='SBR_全データ_'+today().replace(/\//g,'')+'.json';
     dl(JSON.stringify(backup),fname,'application/json');
     if(missing){toast('出力しましたが、読み出せなかったPDF・立ち絵があります','err');return;}
+    noteExported();
     toast('全データを出力しました','ok');
   }catch(e){console.error(e);toast('出力に失敗しました','err');}
 }
@@ -2027,7 +2101,7 @@ async function parseBackup(text){
       }
     }
   }
-  return{ls,files};
+  return{ls,files,at:Date.parse(data.exportedAt)};
 }
 async function restoreAllData(text){
   let b;
@@ -2052,6 +2126,10 @@ async function restoreAllData(text){
         (x.characters||[]).forEach(c=>keep.add(c.portraitId));
       });
       if(!await idbReplaceAll(b.files,keep))throw new Error('PDF・立ち絵を書き込めませんでした');
+    }
+    // 復元したファイルが手元にあるので、その日を「最後の出力」とする
+    if(b.at>0&&b.at<=Date.now()){
+      try{localStorage.setItem(SKBK,JSON.stringify({...bk,last:b.at,changed:0}));}catch(err){}
     }
     toast('復元しました。ページを再読み込みします','ok');
     setTimeout(()=>location.reload(),1200);
@@ -3152,7 +3230,7 @@ function chLoc(i,val){
 }
 
 /* ── PORTRAIT ── */
-function setPortraitSize(size){cfg.portraitSize=size;saveAll();applyPortraitSize(size,false);}
+function setPortraitSize(size){cfg.portraitSize=size;saveKeys(SKSET);applyPortraitSize(size,false);}
 function applyPortraitSize(size,silent){
   if(!silent&&document.getElementById('portraitSize'))document.getElementById('portraitSize').value=size;
   cfg.portraitSize=size;
@@ -3398,7 +3476,7 @@ function applyTheme(t,silent){
     _sysThemeMQ.addEventListener('change',_onSysMQ);
   }
   _applyThemeDOM(t);
-  if(!silent)saveAll();
+  if(!silent)saveKeys(SKSET);
 }
 function _onSysMQ(){_applyThemeDOM('system');}
 function _applyThemeDOM(t){
