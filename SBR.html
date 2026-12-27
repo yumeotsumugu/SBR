@@ -76,6 +76,12 @@ select{height:30px;padding:0 8px}
 #content{flex:1;overflow:hidden;display:flex;flex-direction:column}
 .panel{display:none;flex:1;overflow:hidden;flex-direction:column}.panel.on{display:flex}
 
+/* お知らせの帯（保存の失敗など） */
+.nBar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 14px;font-size:12px;background:var(--bg3);border-bottom:1px solid var(--border)}
+.nBar>span{flex:1;min-width:200px}
+.nBar.err{background:var(--red);color:#fff;font-weight:700}
+.nBar.d-none{display:none}
+
 /* ===== SESSION 3-PANE ===== */
 #pSession{flex-direction:row}
 .pane{display:flex;flex-direction:column;overflow:hidden}
@@ -662,6 +668,11 @@ select{height:30px;padding:0 8px}
   <button class="hBtn" onclick="saveBoard()">💾 保存</button>
   <button class="hBtn" onclick="window.open('manual/SBR_使い方マニュアル.html','_blank')" title="使い方マニュアルを開く">📘 マニュアル</button>
   <button class="thBtn" onclick="toggleTheme()">🌙</button>
+</div>
+
+<div id="saveBar" class="nBar err d-none" role="alert">
+  <span>⚠️ 保存できていません。このまま閉じると、最近の変更が消えます。先に「全データ出力」でバックアップを取ってください（ブラウザの保存容量がいっぱいの可能性があります）</span>
+  <button class="hBtn" onclick="exportAllData()">📦 全データ出力</button>
 </div>
 
 <!-- BODY -->
@@ -1473,12 +1484,36 @@ function loadAll(){
     if(d&&typeof d==='object'){dTmpls=d.t||[];dHist=d.h||[];RM=d.r||'CCB';OM=d.o||'RESB';}
   }catch(e){}
 }
-function saveAll(){
-  localStorage.setItem(SKB,JSON.stringify(boards));
-  localStorage.setItem(SKSM,JSON.stringify(smemos));
-  localStorage.setItem(SKSET,JSON.stringify(cfg));
+/* localStorage への書き込みはすべて lsSet を通す。
+   失敗した項目は次に成功するまで覚えておき、画面上部に知らせる。 */
+const failedKeys=new Set();
+let savePaused=false; // 全データ復元の最中と直後は、古い内容で上書きしないように止める
+function lsSet(k,v){
+  if(savePaused)return true;
+  try{localStorage.setItem(k,v);failedKeys.delete(k);}
+  catch(e){console.error('保存に失敗',k,e);failedKeys.add(k);}
+  document.getElementById('saveBar').classList.toggle('d-none',!failedKeys.size);
+  return !failedKeys.has(k);
 }
-function saveDice(){localStorage.setItem(SKDICE,JSON.stringify({t:dTmpls,h:dHist,r:RM,o:OM}));}
+// 保存する項目と、画面上の最新の内容
+const SAVE_DATA={
+  [SKB]:()=>JSON.stringify(boards),
+  [SKSM]:()=>JSON.stringify(smemos),
+  [SKSET]:()=>JSON.stringify(cfg),
+  [SKDICE]:()=>JSON.stringify({t:dTmpls,h:dHist,r:RM,o:OM}),
+  sbr6_sc:()=>JSON.stringify(scenarios)
+};
+function saveKeys(...keys){return keys.map(k=>lsSet(k,SAVE_DATA[k]())).every(Boolean);}
+function saveAll(){return saveKeys(SKB,SKSM,SKSET);}
+function saveDice(){saveKeys(SKDICE);}
+// 自動保存の待ち時間中の変更を、すぐに保存する
+function savePending(){
+  if(scAutoST)scSaveNow();
+  if(autoST)autoSaveNow();
+}
+// 画面を閉じる・隠すときにも保存する（確認画面は出さない）
+window.addEventListener('pagehide',savePending);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePending();});
 
 /* ── IndexedDB (PDFバイナリ / 立ち絵画像) ──────────────────────
    localStorage は文字列5MB程度が上限のため、サイズの大きくなりがちな
@@ -1512,6 +1547,7 @@ async function idbSet(store,key,val){
       const tx=db.transaction(store,'readwrite');
       tx.objectStore(store).put(val,key);
       tx.oncomplete=()=>resolve(true);
+      tx.onabort=()=>{console.error('idbSet失敗',tx.error);resolve(false);}; // 容量不足は error ではなく abort で届くことがある
       tx.onerror=()=>{console.error('idbSet失敗',tx.error);resolve(false);};
     }catch(e){console.error('idbSet例外',e);resolve(false);}
   });
@@ -1536,6 +1572,7 @@ async function idbDel(store,key){
       const tx=db.transaction(store,'readwrite');
       tx.objectStore(store).delete(key);
       tx.oncomplete=()=>resolve();
+      tx.onabort=()=>resolve();
       tx.onerror=()=>resolve();
     }catch(e){resolve();}
   });
@@ -1547,12 +1584,14 @@ async function idbClear(store){
       const tx=db.transaction(store,'readwrite');
       tx.objectStore(store).clear();
       tx.oncomplete=()=>resolve();
+      tx.onabort=()=>resolve();
       tx.onerror=()=>resolve();
     }catch(e){resolve();}
   });
 }
+// 全件を読み出す。読み出せなかったときは null
 async function idbGetAll(store){
-  const db=await idbOpen();if(!db)return{};
+  const db=await idbOpen();if(!db)return null;
   return new Promise(resolve=>{
     try{
       const tx=db.transaction(store,'readonly');
@@ -1564,8 +1603,28 @@ async function idbGetAll(store){
         if(cur){out[cur.key]=cur.value;cur.continue();}
         else resolve(out);
       };
-      req.onerror=()=>resolve(out);
-    }catch(e){resolve({});}
+      req.onerror=()=>resolve(null);
+    }catch(e){resolve(null);}
+  });
+}
+// 全データ復元用。1つのトランザクションで入れ替えるので、途中で失敗すると元のまま残る。
+// data={pdfs:{id:値},portraits:{id:値}}。keep にある ID は、data になくても消さない
+async function idbReplaceAll(data,keep){
+  const db=await idbOpen();if(!db)return false;
+  return new Promise(resolve=>{
+    try{
+      const tx=db.transaction(['pdfs','portraits'],'readwrite');
+      tx.oncomplete=()=>resolve(true);
+      tx.onabort=()=>{console.error('idbReplaceAll失敗',tx.error);resolve(false);};
+      for(const store of ['pdfs','portraits']){
+        const os=tx.objectStore(store);
+        const req=os.getAllKeys();
+        req.onsuccess=()=>{
+          req.result.forEach(k=>{if(!keep.has(k)&&!Object.hasOwn(data[store],k))os.delete(k);});
+          for(const k in data[store])os.put(data[store][k],k);
+        };
+      }
+    }catch(e){console.error('idbReplaceAll例外',e);resolve(false);}
   });
 }
 
@@ -1623,8 +1682,14 @@ function createBoard(){
   refreshScenarioViews();
   showPanel('session');toast('Board「'+name+'」を作成しました','ok');
 }
+let loadingBID=null; // 切替の途中（PDF一覧がまだ前のBoardのもの）の間は flush しない
 async function loadBoard(id){
-  flush();curBID=id;localStorage.setItem('sbr6_last',id);
+  flush();loadingBID=id;
+  try{await openBoard(id);}finally{if(loadingBID===id)loadingBID=null;}
+}
+async function openBoard(id){
+  curBID=id;
+  try{localStorage.setItem('sbr6_last',id);}catch(e){} // 最後に開いたBoardの記録だけなので、失敗しても知らせない
   const b=boards[id];
   document.getElementById('boardLabel').textContent=b.name+(b.scenario?' 【'+b.scenario+'】':'');
   document.getElementById('boardMemo').value=b.boardMemo||'';
@@ -1647,7 +1712,8 @@ async function loadBoard(id){
   pdfFiles=await Promise.all(metas.map(async m=>{
     if(m.type==='md')return{...m}; // Markdown本文はBoard本体(localStorage)にそのまま保存済み
     const buf=await idbGet('pdfs',m.id);
-    return{...m,data:buf?new Uint8Array(buf):null};
+    // v1.10.2 以前で復元したデータは Blob で入っていることがある
+    return{...m,data:buf?new Uint8Array(buf instanceof Blob?await buf.arrayBuffer():buf):null};
   }));
   if(curBID!==id)return; // 復元待ちの間に別Boardへ切り替えられていたら中断
   showMdUI(false);
@@ -1674,7 +1740,7 @@ async function loadBoard(id){
   logEntries=b.log||[];activeLogRoom='all';renderLogRoomTabs();renderLog();renderBoardList();
 }
 function flush(){
-  if(!curBID||!boards[curBID])return;
+  if(!curBID||!boards[curBID]||loadingBID)return;
   const b=boards[curBID];
   b.boardMemo=document.getElementById('boardMemo').value;
   if(b.scenario)smemos[b.scenario]=document.getElementById('scenarioMemo').value;
@@ -1685,42 +1751,44 @@ function flush(){
 }
 function saveBoard(){
   if(!curBID){toast('Boardを選択してください','err');return;}
-  flush();saveAll();
+  flush();
+  if(!saveAll()){toast('保存できませんでした','err');return;}
   document.getElementById('saveStatus').textContent='💾 '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
   toast('保存しました','ok');
 }
 function schedSave(){
   clearTimeout(autoST);
-  autoST=setTimeout(()=>{
-    flush();saveAll();
-    // Persist PDF annotations to scenario for cross-board sharing
-    if(curBID&&boards[curBID]&&boards[curBID].scenario&&boards[curBID].annotations){
-      const scName=boards[curBID].scenario;
-      if(!smemos[scName+'__pdf'])smemos[scName+'__pdf']={};
-      pdfFiles.forEach(f=>{
-        Object.entries(boards[curBID].annotations).forEach(([k,annos])=>{
-          if(k.startsWith(f.id+'_')){
-            const page=k.split('_').pop();
-            smemos[scName+'__pdf'][f.name+'::'+page]=annos;
-          }
-        });
-      });
-      localStorage.setItem('sbr6_sm',JSON.stringify(smemos));
-    }
-    // Persist Markdown comments to scenario for cross-board sharing
-    if(curBID&&boards[curBID]&&boards[curBID].scenario&&boards[curBID].mdComments){
-      const scName=boards[curBID].scenario;
-      if(!smemos[scName+'__mdc'])smemos[scName+'__mdc']={};
-      pdfFiles.forEach(f=>{
-        if(f.type!=='md')return;
-        const list=boards[curBID].mdComments[f.id];
-        if(list)smemos[scName+'__mdc'][f.name]=list;
-      });
-      localStorage.setItem('sbr6_sm',JSON.stringify(smemos));
-    }
-  },2500);
+  autoST=setTimeout(autoSaveNow,2500);
 }
-
+function autoSaveNow(){
+  clearTimeout(autoST);autoST=null;
+  flush();
+  const b=boards[curBID];
+  // Persist PDF annotations to scenario for cross-board sharing
+  if(b&&b.scenario&&b.annotations){
+    const scName=b.scenario;
+    if(!smemos[scName+'__pdf'])smemos[scName+'__pdf']={};
+    pdfFiles.forEach(f=>{
+      Object.entries(b.annotations).forEach(([k,annos])=>{
+        if(k.startsWith(f.id+'_')){
+          const page=k.split('_').pop();
+          smemos[scName+'__pdf'][f.name+'::'+page]=annos;
+        }
+      });
+    });
+  }
+  // Persist Markdown comments to scenario for cross-board sharing
+  if(b&&b.scenario&&b.mdComments){
+    const scName=b.scenario;
+    if(!smemos[scName+'__mdc'])smemos[scName+'__mdc']={};
+    pdfFiles.forEach(f=>{
+      if(f.type!=='md')return;
+      const list=b.mdComments[f.id];
+      if(list)smemos[scName+'__mdc'][f.name]=list;
+    });
+  }
+  saveAll();
+}
 /* ── BOARD SEARCH ENGINE */
 let _boardFilter='all';
 function setFilter(f){_boardFilter=f;renderBoardList();}
@@ -1815,6 +1883,7 @@ function renameB(id){
 async function dupB(id){
   const s=boards[id];if(!s)return;
   const n=JSON.parse(JSON.stringify(s));
+  let allCopied=true;
   n.id=mkID();n.name=s.name+'（コピー）';n.createdAt=n.updatedAt=Date.now();
   // 立ち絵・PDFバイナリはIndexedDB上でも複製しておく（参照共有のままだと、
   // 片方のBoardで削除したときにもう片方の画像/PDFも消えてしまうため）
@@ -1823,7 +1892,7 @@ async function dupB(id){
       const blob=await idbGet('portraits',ch.portraitId);
       if(blob){
         const newPid='pt-'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
-        await idbSet('portraits',newPid,blob);
+        if(!await idbSet('portraits',newPid,blob))allCopied=false;
         ch.portraitId=newPid;
       }else ch.portraitId='';
     }
@@ -1832,13 +1901,14 @@ async function dupB(id){
     const buf=await idbGet('pdfs',m.id);
     if(buf){
       const newPdfId='p'+Date.now()+'_'+Math.random().toString(36).slice(2,5);
-      await idbSet('pdfs',newPdfId,buf);
+      if(!await idbSet('pdfs',newPdfId,buf))allCopied=false;
       m.id=newPdfId;
     }
   }
   boards[n.id]=n;saveAll();
   setTimeout(()=>{renderBoardList();refreshScenarioViews();},50);
-  toast('複製しました','ok');
+  if(allCopied)toast('複製しました','ok');
+  else toast('複製しましたが、一部のPDF・立ち絵を保存できませんでした','err');
 }
 async function delB(id){
   if(!confirm('Board「'+boards[id]?.name+'」を削除しますか？'))return;
@@ -1895,50 +1965,104 @@ async function b64ToBlob(dataUrl){
 async function exportAllData(){
   toast('全データを準備中…','');
   try{
+    savePending();
     const ls={};
-    [SKB,SKSM,SKSET,SKDICE,SKSC,'sbr6_last'].forEach(k=>{
-      const v=localStorage.getItem(k);
+    [...Object.keys(SAVE_DATA),'sbr6_last'].forEach(k=>{
+      // 保存に失敗している項目は、画面上の最新の内容を出力する
+      const v=failedKeys.has(k)?SAVE_DATA[k]():localStorage.getItem(k);
       if(v!==null)ls[k]=v;
     });
-    const pdfsRaw=await idbGetAll('pdfs');
-    const portraitsRaw=await idbGetAll('portraits');
-    const pdfs={},portraits={};
-    for(const k in pdfsRaw){try{pdfs[k]=await blobToB64(pdfsRaw[k]);}catch(e){}}
-    for(const k in portraitsRaw){try{portraits[k]=await blobToB64(portraitsRaw[k]);}catch(e){}}
+    const raw={pdfs:await idbGetAll('pdfs'),portraits:await idbGetAll('portraits')};
+    let missing=0; // 読み出せなかった PDF・立ち絵の数
+    const files={pdfs:{},portraits:{}};
+    for(const store in raw){
+      if(!raw[store]){missing++;continue;}
+      // PDF は ArrayBuffer で保存しているので、Blob にそろえてから変換する
+      for(const k in raw[store]){
+        try{files[store][k]=await blobToB64(new Blob([raw[store][k]],{type:raw[store][k].type||(store==='pdfs'?'application/pdf':'')}));}
+        catch(e){console.error('出力できないデータ',store,k,e);missing++;}
+      }
+    }
+    // 保存できず、画面上にだけある PDF も含める
+    for(const f of pdfFiles){
+      if(f.type!=='md'&&f.data&&!files.pdfs[f.id])files.pdfs[f.id]=await blobToB64(new Blob([f.data],{type:'application/pdf'}));
+    }
     const backup={
       type:'sbr6-full-backup',version:1,
       exportedAt:new Date().toISOString(),
       localStorage:ls,
-      indexedDB:{pdfs,portraits}
+      indexedDB:files
     };
     const fname='SBR_全データ_'+today().replace(/\//g,'')+'.json';
     dl(JSON.stringify(backup),fname,'application/json');
+    if(missing){toast('出力しましたが、読み出せなかったPDF・立ち絵があります','err');return;}
     toast('全データを出力しました','ok');
   }catch(e){console.error(e);toast('出力に失敗しました','err');}
 }
 function importAllDataFile(){document.getElementById('fi-fullbackup').click();}
 function handleImportAllData(e){
-  const f=e.target.files[0];if(!f)return;
-  readTxt(f,async t=>{
-    let data;
-    try{data=JSON.parse(t);}catch(err){toast('JSON解析失敗','err');e.target.value='';return;}
-    if(!data||data.type!=='sbr6-full-backup'||!data.localStorage){
-      toast('バックアップファイルの形式が違います','err');e.target.value='';return;
-    }
-    if(!confirm('現在のデータをすべて上書きして復元します。よろしいですか？')){e.target.value='';return;}
-    try{
-      for(const k in data.localStorage)localStorage.setItem(k,data.localStorage[k]);
-      if(data.indexedDB){
-        await idbClear('pdfs');await idbClear('portraits');
-        const pdfs=data.indexedDB.pdfs||{},portraits=data.indexedDB.portraits||{};
-        for(const k in pdfs){try{await idbSet('pdfs',k,await b64ToBlob(pdfs[k]));}catch(err){}}
-        for(const k in portraits){try{await idbSet('portraits',k,await b64ToBlob(portraits[k]));}catch(err){}}
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  readTxt(f,restoreAllData);
+}
+// バックアップの中身を確かめて、書き込める形にする。おかしければ例外を投げる
+async function parseBackup(text){
+  const data=JSON.parse(text);
+  if(!data||data.type!=='sbr6-full-backup'||!data.localStorage)throw new Error('形式が違います');
+  const ls={};
+  for(const k of [...Object.keys(SAVE_DATA),'sbr6_last']){
+    const v=data.localStorage[k];
+    if(v===undefined)continue;
+    if(typeof v!=='string')throw new Error(k+' が壊れています');
+    if(k!=='sbr6_last'){const o=JSON.parse(v);if(!o||typeof o!=='object'||Array.isArray(o))throw new Error(k+' が壊れています');}
+    ls[k]=v;
+  }
+  let files=null;
+  if(data.indexedDB){
+    files={pdfs:{},portraits:{}};
+    for(const store in files){
+      for(const [k,v] of Object.entries(data.indexedDB[store]||{})){
+        if(typeof v!=='string'||!v.startsWith('data:'))throw new Error(store+' が壊れています');
+        const blob=await b64ToBlob(v);
+        files[store][k]=store==='pdfs'?await blob.arrayBuffer():blob;
       }
-      toast('復元しました。ページを再読み込みします','ok');
-      setTimeout(()=>location.reload(),1200);
-    }catch(err){console.error(err);toast('復元に失敗しました','err');}
-    e.target.value='';
-  });
+    }
+  }
+  return{ls,files};
+}
+async function restoreAllData(text){
+  let b;
+  try{b=await parseBackup(text);}
+  catch(err){console.error(err);toast('復元できないファイルです。今のデータは変えていません','err');return;}
+  if(!confirm('現在のデータをすべて上書きして復元します。よろしいですか？'))return;
+  savePending();
+  savePaused=true;
+  // 失敗したときに戻せるように、今の内容を控えておく
+  const old=Object.keys(b.ls).map(k=>[k,localStorage.getItem(k)]);
+  const write=items=>{
+    items.forEach(([k])=>localStorage.removeItem(k)); // 先に空けてから書く（容量のため）
+    items.forEach(([k,v])=>{if(v!==null)localStorage.setItem(k,v);});
+  };
+  try{
+    write(Object.entries(b.ls));
+    if(b.files){
+      // v1.10.2 以前のバックアップには PDF が入っていないので、復元後も使う PDF・立ち絵は消さない
+      const keep=new Set();
+      Object.values(JSON.parse(b.ls[SKB]||localStorage.getItem(SKB)||'{}')).forEach(x=>{
+        (x.pdfMeta||[]).forEach(m=>keep.add(m.id));
+        (x.characters||[]).forEach(c=>keep.add(c.portraitId));
+      });
+      if(!await idbReplaceAll(b.files,keep))throw new Error('PDF・立ち絵を書き込めませんでした');
+    }
+    toast('復元しました。ページを再読み込みします','ok');
+    setTimeout(()=>location.reload(),1200);
+  }catch(err){
+    console.error(err);
+    let back=true;
+    try{write(old);}catch(err2){console.error(err2);back=false;}
+    savePaused=false;
+    if(!back)back=saveKeys(...Object.keys(SAVE_DATA)); // 画面上に残っている内容から書き直す（だめなら帯で知らせる）
+    toast(back?'復元に失敗しました。元のデータに戻しました':'復元に失敗しました。「全データ出力」でバックアップを取ってください','err');
+  }
 }
 
 /* ── PDF ── */
@@ -1980,6 +2104,11 @@ function initPdfDnD(){
   });
 }
 
+async function savePdf(id,name,ab){
+  if(await idbSet('pdfs',id,ab))return;
+  // 「追加しました」の表示に消されないよう、少し待ってから知らせる
+  setTimeout(()=>toast('「'+name+'」を保存できませんでした。今は使えますが、次に開いたときは追加し直してください','err'),500);
+}
 async function processPdfFiles(files){
   if(!curBID){toast('先にBoardを選択してください','err');return;}
   for(const file of files){
@@ -1991,7 +2120,7 @@ async function processPdfFiles(files){
       pdfId='p'+Date.now()+'_'+Math.random().toString(36).slice(2,5);
       pdfFiles.push({id:pdfId,name:file.name,data:new Uint8Array(ab),page:1,zoom:curZoom||1});
     }
-    idbSet('pdfs',pdfId,ab); // ★IndexedDBに保存。次回このBoardを開いたとき自動復元される
+    savePdf(pdfId,file.name,ab); // ★IndexedDBに保存。次回このBoardを開いたとき自動復元される
     // 付箋データをシナリオから復元
     if(boards[curBID]&&boards[curBID].scenario){
       const scName=boards[curBID].scenario;
@@ -2023,7 +2152,7 @@ async function handlePdfs(e){
     let pdfId;
     if(existMeta){existMeta.data=new Uint8Array(ab);pdfId=existMeta.id;}
     else{pdfId='p'+Date.now()+'_'+Math.random().toString(36).slice(2,5);pdfFiles.push({id:pdfId,name:file.name,data:new Uint8Array(ab),page:1,zoom:curZoom||1});}
-    idbSet('pdfs',pdfId,ab); // ★IndexedDBに保存。次回このBoardを開いたとき自動復元される
+    savePdf(pdfId,file.name,ab); // ★IndexedDBに保存。次回このBoardを開いたとき自動復元される
     // Restore PDF annotations from scenario smemos
     if(curBID&&boards[curBID]&&boards[curBID].scenario){
       const scName=boards[curBID].scenario;
@@ -3299,7 +3428,7 @@ let scAutoST=null;
 function loadScenarios(){
   try{scenarios=JSON.parse(localStorage.getItem(SKSC)||'{}');}catch(e){}
 }
-function saveScenarios(){localStorage.setItem(SKSC,JSON.stringify(scenarios));}
+function saveScenarios(){saveKeys(SKSC);}
 
 function mkSCID(){return 'sc'+Date.now()+'_'+Math.random().toString(36).slice(2,5);}
 
@@ -3408,21 +3537,22 @@ function refreshScenarioViews(){
 }
 function schedScSave(){
   clearTimeout(scAutoST);
-  scAutoST=setTimeout(()=>{
-    if(!curSCID||!scenarios[curSCID])return;
-    const memo=document.getElementById('scMemo')?.value||'';
-    scenarios[curSCID].memo=memo;
-    // Sync to smemos (keyed by scenario name) for session board display
-    const scName=scenarios[curSCID].name;
-    smemos[scName]=memo;
-    localStorage.setItem('sbr6_sm',JSON.stringify(smemos));
-    saveScenarios();
-    // If current board uses this scenario, update the textarea live
-    if(curBID&&boards[curBID]&&boards[curBID].scenario===scName){
-      const ta=document.getElementById('scenarioMemo');
-      if(ta&&ta.value!==memo)ta.value=memo;
-    }
-  },1500);
+  scAutoST=setTimeout(scSaveNow,1500);
+}
+function scSaveNow(){
+  clearTimeout(scAutoST);scAutoST=null;
+  if(!curSCID||!scenarios[curSCID])return;
+  const memo=document.getElementById('scMemo')?.value||'';
+  scenarios[curSCID].memo=memo;
+  // Sync to smemos (keyed by scenario name) for session board display
+  const scName=scenarios[curSCID].name;
+  smemos[scName]=memo;
+  // If current board uses this scenario, update the textarea live
+  if(curBID&&boards[curBID]&&boards[curBID].scenario===scName){
+    const ta=document.getElementById('scenarioMemo');
+    if(ta&&ta.value!==memo)ta.value=memo;
+  }
+  saveKeys(SKSM,SKSC);
 }
 function delScenario(){
   if(!curSCID||!scenarios[curSCID])return;
@@ -3693,7 +3823,7 @@ function saveRt(tables){
   if(!sc){toast('シナリオが設定されていません','err');return;}
   smemos[rtKey(sc)]=JSON.stringify(tables);
   // smemos を保存
-  try{localStorage.setItem('sbr6_sm',JSON.stringify(smemos));}catch(e){}
+  saveKeys(SKSM);
   renderRtList();
 }
 
@@ -3875,7 +4005,7 @@ function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').
 function escV(v){return esc(String(v));}
 function clip(text){if(navigator.clipboard)navigator.clipboard.writeText(text).catch(()=>fbClip(text));else fbClip(text);}
 function fbClip(text){const ta=document.createElement('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);}
-function dl(content,filename,type){const b=new Blob([content],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;a.click();URL.revokeObjectURL(u);}
+function dl(content,filename,type){const b=new Blob([content],{type});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);}
 function readTxt(file,cb){const r=new FileReader();r.onload=e=>cb(e.target.result);r.readAsText(file);}
 
 function newBoardObj(p={}){
