@@ -6,11 +6,23 @@ desktop.ini
 .AppleDouble
 .LSOverride
 
-# Editor
+# エディタ
 *.swp
 *.swo
 *~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
 
-# Temp / build artifacts (in case tooling is added later)
-node_modules/
+# ログ
 *.log
+
+# 秘密情報
+.env
+.env.*
+!.env.example
+
+# 開発用の依存・個人設定
+node_modules/
+.claude/settings.local.json
