@@ -25,7 +25,7 @@
 SBR/
 ├── SBR.html               本体（HTML・CSS・JavaScript をすべて含む）
 ├── manual/                使い方マニュアル（更新履歴・利用規約もここ）
-├── docs/                  設計仕様書
+├── docs/                  設計仕様書と、開発の説明（development.md）
 ├── assets/                バナーとアイコン
 ├── README.md              利用者向けの案内（開発の説明は書かない）
 ├── AGENTS.md              Claude Code 以外の AI 向けの入口（詳細は CLAUDE.md）
@@ -62,6 +62,9 @@ SBR/
 - `localStorage`（`sbr6_` で始まるキー）と IndexedDB（`sbr_files`）に、利用者のデータがある。
   **キー名・DB 名・データ形式を変えない**。やむを得ず変える場合は、事前にユーザーへ相談し、移行処理を付ける。
 - 「全データ出力」のファイル（`sbr6-full-backup`）は、古いものも復元できるようにする。
+- `localStorage` への保存は `saveKeys()` か `saveAll()` を使い、`setItem` を直接呼ばない（失敗を利用者に知らせるため）。
+  保存する項目を増やしたら `SAVE_DATA` に足す（全データ出力・復元の対象にもなる）。
+- 閉じるときに確認画面（`beforeunload`）は出さない。
 
 ## バージョンと更新履歴
 
